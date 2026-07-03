@@ -1161,7 +1161,7 @@
             document.getElementById('downloadContainer').style.display = 'none';
         }
         
-        // Replace the existing generateBrief function in your HTML with this:
+    // ==================== PPTX GENERATION IN BROWSER ====================
 async function generateBrief() {
     const generateBtn = document.getElementById('generateBtn');
     const spinner = document.getElementById('briefSpinner');
@@ -1183,79 +1183,396 @@ async function generateBrief() {
     spinner.classList.add('active');
     downloadContainer.style.display = 'none';
     
-    // Collect form data
-    const params = {
-        meetingType: document.getElementById('meetingType').value,
-        meetingName: meetingName,
-        venue: venue,
-        date: date,
-        chairedBy: chairedBy,
-        scope: document.getElementById('briefScope').value,
-        lac: document.getElementById('briefLAC').value,
-        blocks: '[]',
-        sections: '[]'
-    };
-    
-    // Get selected blocks
-    if (params.scope === 'blocks') {
-        const checkedBlocks = Array.from(
-            document.querySelectorAll('#blockCheckboxes input:checked')
-        ).map(cb => cb.value);
-        params.blocks = JSON.stringify(checkedBlocks);
-    }
-    
-    // Get selected sections
-    const checkedSections = Array.from(
-        document.querySelectorAll('#briefForm input[type="checkbox"]:checked')
-    ).map(cb => cb.parentElement.textContent.trim());
-    params.sections = JSON.stringify(checkedSections);
-    
     try {
-        // Call API
-        const result = await callAPI('generateBrief', params);
+        // Get dashboard data for the brief
+        const dashboardData = await callAPI('getDashboardData');
         
-        // Hide spinner
-        spinner.classList.remove('active');
-        
-        if (result && result.success) {
-            downloadContainer.style.display = 'block';
-            
-            // Create download link
-            const downloadLink = document.getElementById('downloadLink');
-            downloadLink.href = result.downloadUrl;
-            downloadLink.textContent = '📥 Download PDF Brief';
-            downloadLink.onclick = function(e) {
-                e.preventDefault();
-                window.open(result.downloadUrl, '_blank');
-            };
-            
-            // Also show edit link
-            if (result.editUrl) {
-                const editLink = document.createElement('a');
-                editLink.href = result.editUrl;
-                editLink.textContent = '📝 Open in Google Slides';
-                editLink.className = 'download-link';
-                editLink.style.marginLeft = '10px';
-                editLink.style.background = '#1a73e8';
-                editLink.onclick = function(e) {
-                    e.preventDefault();
-                    window.open(result.editUrl, '_blank');
-                };
-                downloadContainer.appendChild(editLink);
-            }
-            
-            // Show generate button again in case they want to regenerate
-            generateBtn.style.display = 'block';
-            generateBtn.textContent = '🔄 Regenerate Brief';
-        } else {
-            generateBtn.style.display = 'block';
-            alert('Failed to generate brief: ' + (result?.error || 'Unknown error. Please try again.'));
+        if (!dashboardData) {
+            throw new Error('Could not fetch dashboard data');
         }
+        
+        // Get selected sections
+        const checkedSections = Array.from(
+            document.querySelectorAll('#briefForm input[type="checkbox"]:checked')
+        ).map(cb => cb.parentElement.textContent.trim());
+        
+        // Create PPTX
+        const pptx = new PptxGenJS();
+        
+        // Set presentation properties
+        pptx.defineLayout({ name: 'CUSTOM', width: '13.33', height: '7.5' });
+        pptx.layout = 'CUSTOM';
+        
+        // Add title slide
+        addPPTXTitleSlide(pptx, meetingName, date, venue, chairedBy);
+        
+        // Add sections based on selection
+        if (checkedSections.includes('CMSC Summary')) {
+            await addPPTXCMSCSlide(pptx, dashboardData);
+        }
+        
+        if (checkedSections.includes('EODT Status')) {
+            await addPPTXEODTSlide(pptx);
+        }
+        
+        if (checkedSections.includes('CCP Status')) {
+            addPPTXCCPSlide(pptx, dashboardData);
+        }
+        
+        if (checkedSections.includes('Geotagging Audit')) {
+            addPPTXGeotaggingSlide(pptx, dashboardData);
+        }
+        
+        if (checkedSections.includes('Financial Overview')) {
+            addPPTXFinancialSlide(pptx);
+        }
+        
+        if (checkedSections.includes('Action Items')) {
+            addPPTXActionItemsSlide(pptx);
+        }
+        
+        // Generate and download
+        const fileName = `SBM-G_Brief_${meetingName.replace(/\s+/g, '_')}_${date}.pptx`;
+        
+        pptx.writeFile({ fileName: fileName })
+            .then(() => {
+                // Hide spinner
+                spinner.classList.remove('active');
+                downloadContainer.style.display = 'block';
+                generateBtn.style.display = 'block';
+                generateBtn.textContent = '🔄 Generate Another Brief';
+                
+                // Update download message
+                downloadContainer.innerHTML = `
+                    <p style="color: var(--success); font-weight: 600;">✅ Brief Generated Successfully!</p>
+                    <p style="color: #666; margin-top: 5px;">File: ${fileName}</p>
+                    <p style="color: #666; font-size: 12px;">Check your downloads folder</p>
+                `;
+            })
+            .catch(err => {
+                throw new Error('PPTX generation failed: ' + err);
+            });
+        
     } catch(error) {
         spinner.classList.remove('active');
         generateBtn.style.display = 'block';
         console.error('Brief generation error:', error);
-        alert('An error occurred while generating the brief. Please check the console for details.');
+        alert('Failed to generate brief: ' + error.message);
+    }
+}
+
+// ==================== PPTX SLIDE FUNCTIONS ====================
+function addPPTXTitleSlide(pptx, meetingName, date, venue, chairedBy) {
+    const slide = pptx.addSlide();
+    
+    // Background
+    slide.background = { fill: '1a73e8' };
+    
+    // SBM-G Logo text
+    slide.addText('SBM-G Tinsukia District', {
+        x: 0.5, y: 1.0, w: 12.33, h: 1.0,
+        fontSize: 36, bold: true, color: 'FFFFFF',
+        align: 'center'
+    });
+    
+    // Meeting name
+    slide.addText(meetingName, {
+        x: 0.5, y: 2.5, w: 12.33, h: 0.8,
+        fontSize: 28, bold: true, color: 'FFFFFF',
+        align: 'center'
+    });
+    
+    // Details
+    slide.addText([
+        { text: 'Date: ', options: { bold: true, fontSize: 16, color: 'FFFFFF' } },
+        { text: formatDate(date), options: { fontSize: 16, color: 'FFFFFF' } }
+    ], {
+        x: 3.0, y: 4.0, w: 7.33, h: 0.5,
+        align: 'center'
+    });
+    
+    slide.addText([
+        { text: 'Venue: ', options: { bold: true, fontSize: 16, color: 'FFFFFF' } },
+        { text: venue, options: { fontSize: 16, color: 'FFFFFF' } }
+    ], {
+        x: 3.0, y: 4.5, w: 7.33, h: 0.5,
+        align: 'center'
+    });
+    
+    slide.addText([
+        { text: 'Chaired by: ', options: { bold: true, fontSize: 16, color: 'FFFFFF' } },
+        { text: chairedBy, options: { fontSize: 16, color: 'FFFFFF' } }
+    ], {
+        x: 3.0, y: 5.0, w: 7.33, h: 0.5,
+        align: 'center'
+    });
+}
+
+async function addPPTXCMSCSlide(pptx, data) {
+    const slide = pptx.addSlide();
+    
+    // Title
+    slide.addText('CMSC Progress Overview', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    // GP CMSC Section
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 0.5, y: 1.3, w: 5.8, h: 3.0,
+        fill: { color: 'F8F9FA' },
+        rectRadius: 0.1
+    });
+    
+    slide.addText('GP CMSC', {
+        x: 0.7, y: 1.4, w: 5.4, h: 0.5,
+        fontSize: 18, bold: true, color: '0f9d58'
+    });
+    
+    slide.addText([
+        { text: `Total: ${data.gpCmsc.total}\n`, options: { fontSize: 14 } },
+        { text: `Completed: ${data.gpCmsc.completed} (${data.gpCmsc.completionPercent}%)\n`, options: { fontSize: 14 } },
+        { text: `Handed Over: ${data.gpCmsc.handedOver} (${data.gpCmsc.handoverPercent}%)`, options: { fontSize: 14 } }
+    ], {
+        x: 0.7, y: 2.0, w: 5.4, h: 1.5,
+        fontSize: 14, color: '333333'
+    });
+    
+    // Completion progress bar
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 0.7, y: 3.6, w: 5.0, h: 0.3,
+        fill: { color: 'E0E0E0' }
+    });
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 0.7, y: 3.6, w: 5.0 * (data.gpCmsc.completionPercent / 100), h: 0.3,
+        fill: { color: '0f9d58' }
+    });
+    
+    // NHM CMSC Section
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 7.0, y: 1.3, w: 5.8, h: 3.0,
+        fill: { color: 'F8F9FA' },
+        rectRadius: 0.1
+    });
+    
+    slide.addText('NHM CMSC', {
+        x: 7.2, y: 1.4, w: 5.4, h: 0.5,
+        fontSize: 18, bold: true, color: 'f4b400'
+    });
+    
+    slide.addText([
+        { text: `Total: ${data.nhmCmsc.total}\n`, options: { fontSize: 14 } },
+        { text: `Feasible: ${data.nhmCmsc.feasible} (${data.nhmCmsc.feasibilityPercent}%)\n`, options: { fontSize: 14 } },
+        { text: `Fund Received: ${data.nhmCmsc.fundReceived} (${data.nhmCmsc.fundPercent}%)`, options: { fontSize: 14 } }
+    ], {
+        x: 7.2, y: 2.0, w: 5.4, h: 1.5,
+        fontSize: 14, color: '333333'
+    });
+    
+    // Feasibility progress bar
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 7.2, y: 3.6, w: 5.0, h: 0.3,
+        fill: { color: 'E0E0E0' }
+    });
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 7.2, y: 3.6, w: 5.0 * (data.nhmCmsc.feasibilityPercent / 100), h: 0.3,
+        fill: { color: 'f4b400' }
+    });
+}
+
+async function addPPTXEODTSlide(pptx) {
+    const slide = pptx.addSlide();
+    
+    slide.addText('EODT Status Update', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    try {
+        const eodtData = await callAPI('getEODTData');
+        
+        if (eodtData && eodtData.length > 0) {
+            // Create table
+            const rows = [];
+            rows.push([
+                { text: 'Site', options: { bold: true, color: 'FFFFFF', fill: { color: '1a73e8' } } },
+                { text: 'Block', options: { bold: true, color: 'FFFFFF', fill: { color: '1a73e8' } } },
+                { text: 'SO Name', options: { bold: true, color: 'FFFFFF', fill: { color: '1a73e8' } } },
+                { text: 'Status', options: { bold: true, color: 'FFFFFF', fill: { color: '1a73e8' } } }
+            ]);
+            
+            // Add up to 10 rows
+            const maxRows = Math.min(eodtData.length, 10);
+            for (let i = 0; i < maxRows; i++) {
+                const row = eodtData[i];
+                rows.push([
+                    `Site #${i + 1}`,
+                    row['BLOCK'] || 'N/A',
+                    row['SO NAME'] || 'N/A',
+                    row['Work Status'] || 'Pending'
+                ]);
+            }
+            
+            slide.addTable(rows, {
+                x: 0.5, y: 1.3, w: 12.33,
+                fontSize: 11,
+                border: { type: 'solid', pt: 1, color: 'CCCCCC' },
+                rowH: 0.4
+            });
+        } else {
+            slide.addText('No EODT data available', {
+                x: 0.5, y: 1.5, w: 12.33, h: 1.0,
+                fontSize: 14, color: '999999', align: 'center'
+            });
+        }
+    } catch(error) {
+        slide.addText('EODT data not available', {
+            x: 0.5, y: 1.5, w: 12.33, h: 1.0,
+            fontSize: 14, color: '999999', align: 'center'
+        });
+    }
+}
+
+function addPPTXCCPSlide(pptx, data) {
+    const slide = pptx.addSlide();
+    
+    slide.addText('Compost Pit Status', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    // Panchayat CCP
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 0.5, y: 1.3, w: 5.8, h: 2.5,
+        fill: { color: 'F8F9FA' },
+        rectRadius: 0.1
+    });
+    
+    slide.addText('Panchayat CCP', {
+        x: 0.7, y: 1.4, w: 5.4, h: 0.5,
+        fontSize: 18, bold: true, color: '0f9d58'
+    });
+    
+    slide.addText([
+        { text: `Total: ${data.ccpPanchayat.total}\n`, options: { fontSize: 14 } },
+        { text: `Working: ${data.ccpPanchayat.working} (${data.ccpPanchayat.workingPercent}%)\n`, options: { fontSize: 14 } },
+        { text: `Handed Over: ${data.ccpPanchayat.handedOver} (${data.ccpPanchayat.handoverPercent}%)`, options: { fontSize: 14 } }
+    ], {
+        x: 0.7, y: 2.0, w: 5.4, h: 1.5,
+        fontSize: 14, color: '333333'
+    });
+    
+    // Tea Garden CCP
+    slide.addShape(pptx.ShapeType.rect, {
+        x: 7.0, y: 1.3, w: 5.8, h: 2.5,
+        fill: { color: 'F8F9FA' },
+        rectRadius: 0.1
+    });
+    
+    slide.addText('Tea Garden CCP', {
+        x: 7.2, y: 1.4, w: 5.4, h: 0.5,
+        fontSize: 18, bold: true, color: '1a73e8'
+    });
+    
+    slide.addText([
+        { text: `Total: ${data.ccpTeaGarden.total}\n`, options: { fontSize: 14 } },
+        { text: `Working: ${data.ccpTeaGarden.working} (${data.ccpTeaGarden.workingPercent}%)\n`, options: { fontSize: 14 } },
+        { text: `Handed Over: ${data.ccpTeaGarden.handedOver} (${data.ccpTeaGarden.handoverPercent}%)`, options: { fontSize: 14 } }
+    ], {
+        x: 7.2, y: 2.0, w: 5.4, h: 1.5,
+        fontSize: 14, color: '333333'
+    });
+}
+
+function addPPTXGeotaggingSlide(pptx, data) {
+    const slide = pptx.addSlide();
+    
+    slide.addText('Geotagging Audit Status', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    // Pending count
+    slide.addText(`Pending Geotags: ${data.pendingGeotags || 0}`, {
+        x: 0.5, y: 1.5, w: 12.33, h: 0.8,
+        fontSize: 28, bold: true, color: data.pendingGeotags > 0 ? 'db4437' : '0f9d58',
+        align: 'center'
+    });
+    
+    if (data.pendingGeotags > 0) {
+        // Alert box
+        slide.addShape(pptx.ShapeType.rect, {
+            x: 1.0, y: 2.8, w: 11.33, h: 1.5,
+            fill: { color: 'FFEBEE' },
+            rectRadius: 0.1
+        });
+        
+        slide.addText(`⚠ Action Required: ${data.pendingGeotags} assets pending geotagging. Please complete within 7 days.`, {
+            x: 1.5, y: 3.0, w: 10.33, h: 1.0,
+            fontSize: 14, bold: true, color: 'c62828',
+            align: 'center'
+        });
+    }
+}
+
+function addPPTXFinancialSlide(pptx) {
+    const slide = pptx.addSlide();
+    
+    slide.addText('Financial Overview', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    slide.addText([
+        { text: 'Key Points:\n', options: { bold: true, fontSize: 16 } },
+        { text: '\n• Fund utilization status\n', options: { fontSize: 14 } },
+        { text: '• Pending fund demands\n', options: { fontSize: 14 } },
+        { text: '• Budget allocation by block\n', options: { fontSize: 14 } },
+        { text: '• Financial progress report\n', options: { fontSize: 14 } }
+    ], {
+        x: 1.0, y: 1.5, w: 11.33, h: 3.0,
+        fontSize: 14, color: '333333'
+    });
+}
+
+function addPPTXActionItemsSlide(pptx) {
+    const slide = pptx.addSlide();
+    
+    slide.addText('Action Items', {
+        x: 0.5, y: 0.3, w: 12.33, h: 0.7,
+        fontSize: 24, bold: true, color: '1a73e8'
+    });
+    
+    const actions = [
+        '1. Complete pending geotagging for all assets',
+        '2. Expedite CMSC handover process',
+        '3. Review non-feasible NHM CMSC sites',
+        '4. Submit pending fund demands',
+        '5. Schedule block-level review meetings',
+        '6. Update SO directory with current assignments'
+    ];
+    
+    slide.addText(actions.map(action => ({
+        text: action + '\n\n',
+        options: { fontSize: 14, color: '333333' }
+    })), {
+        x: 1.0, y: 1.5, w: 11.33, h: 4.0
+    });
+}
+
+// ==================== UTILITY FUNCTIONS ====================
+function formatDate(dateString) {
+    if (!dateString) return '';
+    try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-IN', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    } catch {
+        return dateString;
     }
 }
         
@@ -1264,5 +1581,8 @@ async function generateBrief() {
         loadFilterOptions();
         loadTabData('cmsc');
     </script>
+    
+<!-- Add PptxGenJS library -->
+<script src="https://cdn.jsdelivr.net/gh/gitbrent/PptxGenJS@3.12.0/dist/pptxgen.bundle.js"></script>
 </body>
 </html>
