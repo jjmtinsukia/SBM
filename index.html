@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SBM-G Tinsukia Command Center</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #1a73e8;
+            --success: #0f9d58;
+            --warning: #f4b400;
+            --danger: #db4437;
+            --dark: #1a1a2e;
+            --light: #f8f9fa;
+            --border: #e0e0e0;
+            --shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* Top Bar */
+        .topbar {
+            background: white;
+            border-bottom: 2px solid var(--primary);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+        
+        .district-name {
+            font-size: 18px;
+            color: #666;
+        }
+        
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+        
+        .sync-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+        
+        .sync-dot.offline {
+            background: #ccc;
+            animation: none;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .btn-generate-brief {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+        
+        .btn-generate-brief:hover {
+            background: #c62828;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(219, 68, 55, 0.3);
+        }
+        
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .kpi-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border-left: 4px solid var(--primary);
+            transition: transform 0.2s;
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        }
+        
+        .kpi-card.warning { border-left-color: var(--warning); }
+        .kpi-card.success { border-left-color: var(--success); }
+        .kpi-card.danger { border-left-color: var(--danger); }
+        
+        .kpi-label {
+            font-size: 13px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+        
+        .kpi-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .kpi-subtext {
+            font-size: 13px;
+            color: #999;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 3px;
+            transition: width 1s ease;
+        }
+        
+        /* Tabs */
+        .tab-nav {
+            display: flex;
+            gap: 5px;
+            background: white;
+            padding: 5px;
+            border-radius: 10px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .tab-btn {
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+        
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .tab-btn:hover:not(.active) {
+            background: #f0f2f5;
+        }
+        
+        /* Tab Content */
+        .tab-content {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: var(--shadow);
+            min-height: 400px;
+        }
+        
+        .tab-pane {
+            display: none;
+        }
+        
+        .tab-pane.active {
+            display: block;
+        }
+        
+        /* Filters */
+        .filters-bar {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: var(--light);
+            border-radius: 8px;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+        }
+        
+        .filter-group select {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 180px;
+            background: white;
+        }
+        
+        /* Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .data-table th {
+            background: var(--light);
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid var(--border);
+            white-space: nowrap;
+        }
+        
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .data-table tbody tr:hover {
+            background: #f8f9ff;
+        }
+        
+        .badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .badge-success { background: #e8f5e9; color: #2e7d32; }
+        .badge-warning { background: #fff3e0; color: #e65100; }
+        .badge-danger { background: #ffebee; color: #c62828; }
+        .badge-info { background: #e3f2fd; color: #1565c0; }
+        
+        .thumbnail {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 2px solid var(--border);
+            transition: transform 0.2s;
+        }
+        
+        .thumbnail:hover {
+            transform: scale(2);
+            z-index: 10;
+        }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-header h2 {
+            font-size: 22px;
+            color: #333;
+        }
+        
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        
+        .checkbox-group label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: normal;
+        }
+        
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            background: var(--danger);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.3s;
+        }
+        
+        .btn-submit:hover {
+            background: #c62828;
+        }
+        
+        .spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner.active {
+            display: block;
+        }
+        
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .download-link {
+            display: inline-block;
+            padding: 10px 20px;
+            background: var(--success);
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .topbar {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .filters-bar {
+                flex-direction: column;
+            }
+            
+            .data-table {
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Top Bar -->
+    <div class="topbar">
+        <div class="topbar-left">
+            <span class="logo">🚽 SBM-G</span>
+            <span class="district-name">Tinsukia District Command Center</span>
+        </div>
+        <div class="sync-status">
+            <span class="sync-dot" id="syncDot"></span>
+            <span id="syncText">Synced: Just now</span>
+        </div>
+        <button class="btn-generate-brief" onclick="openBriefModal()">
+            📄 Generate Meeting Brief
+        </button>
+    </div>
+    
+    <div class="container">
+        <!-- KPI Cards -->
+        <div class="kpi-grid" id="kpiContainer">
+            <!-- Populated by JavaScript -->
+        </div>
+        
+        <!-- Tab Navigation -->
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('cmsc')">🏗️ CMSC Overview</button>
+            <button class="tab-btn" onclick="switchTab('eodt')">🔧 EODT Tracking</button>
+            <button class="tab-btn" onclick="switchTab('ccp')">🌱 Compost Pits</button>
+            <button class="tab-btn" onclick="switchTab('tmmt')">🏥 TMMT Status</button>
+            <button class="tab-btn" onclick="switchTab('geotagging')">📍 Geotagging Audit</button>
+            <button class="tab-btn" onclick="switchTab('soname')">👤 SO Directory</button>
+        </div>
+        
+        <!-- Filters -->
+        <div class="filters-bar" id="filtersBar">
+            <div class="filter-group">
+                <label>Block</label>
+                <select id="filterBlock" onchange="applyFilters()">
+                    <option value="">All Blocks</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>LAC</label>
+                <select id="filterLAC" onchange="applyFilters()">
+                    <option value="">All LACs</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Sub-Division</label>
+                <select id="filterSubDivision" onchange="applyFilters()">
+                    <option value="">All Sub-Divisions</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>SO Name</label>
+                <select id="filterSO" onchange="applyFilters()">
+                    <option value="">All SOs</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- Tab Content -->
+        <div class="tab-content">
+            <div class="tab-pane active" id="tab-cmsc">
+                <h3>CMSC Overview</h3>
+                <div style="margin-top: 15px;">
+                    <button class="tab-btn active" onclick="switchCMSCSubTab('gp')">GP CMSC</button>
+                    <button class="tab-btn" onclick="switchCMSCSubTab('nhm')">NHM CMSC</button>
+                </div>
+                <div id="cmscTableContainer" style="margin-top: 15px; overflow-x: auto;">
+                    <!-- CMS table -->
+                </div>
+            </div>
+            
+            <div class="tab-pane" id="tab-eodt">
+                <h3>EODT Tracking</h3>
+                <div id="eodtContainer" style="margin-top: 15px;">
+                    <!-- EODT expandable cards -->
+                </div>
+            </div>
+            
+            <div class="tab-pane" id="tab-ccp">
+                <h3>Compost Pits</h3>
+                <div style="margin-top: 15px;">
+                    <button class="tab-btn active" onclick="switchCCPSubTab('panchayat')">Panchayat</button>
+                    <button class="tab-btn" onclick="switchCCPSubTab('tea')">Tea Garden</button>
+                </div>
+                <div id="ccpTableContainer" style="margin-top: 15px; overflow-x: auto;">
+                    <!-- CCP table -->
+                </div>
+            </div>
+            
+            <div class="tab-pane" id="tab-tmmt">
+                <h3>TMMT Base Plate Delivery Status</h3>
+                <div id="tmmtContainer" style="margin-top: 15px; overflow-x: auto;">
+                    <!-- TMMT table -->
+                </div>
+            </div>
+            
+            <div class="tab-pane" id="tab-geotagging">
+                <h3>Geotagging Audit</h3>
+                <button onclick="exportGeotagReport()" style="margin-bottom: 15px; padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer;">
+                    📥 Export Flagged Items
+                </button>
+                <div id="geotagContainer" style="overflow-x: auto;">
+                    <!-- Geotagging audit table -->
+                </div>
+            </div>
+            
+            <div class="tab-pane" id="tab-soname">
+                <h3>SO Directory</h3>
+                <div id="sonameContainer" style="margin-top: 15px; overflow-x: auto;">
+                    <!-- SO Directory table -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Meeting Brief Modal -->
+    <div class="modal" id="briefModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Generate Meeting Brief</h2>
+                <button class="btn-close" onclick="closeBriefModal()">×</button>
+            </div>
+            
+            <form id="briefForm">
+                <div class="form-group">
+                    <label>Meeting Type</label>
+                    <select id="meetingType" required>
+                        <option value="">Select Type</option>
+                        <option value="monthly">Monthly Progress Review</option>
+                        <option value="block">Block Review</option>
+                        <option value="odf">ODF Verification</option>
+                        <option value="financial">Financial Review</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Meeting Name</label>
+                    <input type="text" id="meetingName" placeholder="e.g., District Task Force Meeting" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Venue</label>
+                    <input type="text" id="meetingVenue" placeholder="e.g., DC Conference Hall" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" id="meetingDate" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Chaired By</label>
+                    <input type="text" id="chairedBy" placeholder="e.g., District Collector" required>
+                </div>
+                
+                <div class="form-group">
+                    <label>Scope</label>
+                    <select id="briefScope" onchange="toggleBlockSelection()">
+                        <option value="district">Entire District</option>
+                        <option value="blocks">Selected Blocks</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" id="blockSelection" style="display: none;">
+                    <label>Select Blocks</label>
+                    <div class="checkbox-group" id="blockCheckboxes">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Filter by LAC (Optional)</label>
+                    <select id="briefLAC">
+                        <option value="">All LACs</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>Include Sections</label>
+                    <div class="checkbox-group">
+                        <label><input type="checkbox" checked> CMSC Summary</label>
+                        <label><input type="checkbox" checked> EODT Status</label>
+                        <label><input type="checkbox" checked> CCP Status</label>
+                        <label><input type="checkbox" checked> Geotagging Audit</label>
+                        <label><input type="checkbox" checked> Financial Overview</label>
+                        <label><input type="checkbox" checked> Action Items</label>
+                    </div>
+                </div>
+                
+                <div class="spinner" id="briefSpinner">
+                    <div class="loader"></div>
+                    <p>Assembling your briefing slides...</p>
+                </div>
+                
+                <div id="downloadContainer" style="display: none;">
+                    <p style="color: var(--success); font-weight: 600;">✅ Brief Generated Successfully!</p>
+                    <a href="#" class="download-link" id="downloadLink" target="_blank">📥 Download PPTX</a>
+                </div>
+                
+                <button type="submit" class="btn-submit" id="generateBtn">⚡ Generate Brief</button>
+            </form>
+        </div>
+    </div>
+    
+    <script>
+        // Configuration
+        const API_URL = 'https://script.google.com/macros/s/AKfycby-zBq2LMcASLhKJBq-JWVYSFE4yD-ShhR4Yq4yyvoVYiG0yp8SLCv0Yq6JOU-gH_Skvg/exec'; // Replace with your deployed Apps Script URL
+        
+        // State
+        let dashboardData = null;
+        let currentTab = 'cmsc';
+        let cmscSubTab = 'gp';
+        let ccpSubTab = 'panchayat';
+        let filterOptions = {};
+        let allData = {};
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+            loadFilterOptions();
+            
+            // Set default date for meeting brief
+            document.getElementById('meetingDate').value = new Date().toISOString().split('T')[0];
+            
+            // Brief form submission
+            document.getElementById('briefForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                generateBrief();
+            });
+        });
+        
+        // API calls
+        async function callAPI(action, params = {}) {
+            const url = new URL(API_URL);
+            url.searchParams.append('action', action);
+            
+            Object.keys(params).forEach(key => {
+                url.searchParams.append(key, params[key]);
+            });
+            
+            try {
+                const response = await fetch(url);
+                return await response.json();
+            } catch(error) {
+                console.error('API Error:', error);
+                updateSyncStatus(false);
+                return null;
+            }
+        }
+        
+        function updateSyncStatus(online) {
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+            
+            if (online) {
+                dot.className = 'sync-dot';
+                text.textContent = 'Synced: Just now';
+            } else {
+                dot.className = 'sync-dot offline';
+                text.textContent = 'Offline - Using cached data';
+            }
+        }
+        
+        async function loadDashboardData() {
+            const data = await callAPI('getDashboardData');
+            if (data && !data.error) {
+                dashboardData = data;
+                updateSyncStatus(true);
+                renderKPIs();
+            } else {
+                updateSyncStatus(false);
+                // Try to load from cache
+                const cached = localStorage.getItem('dashboardData');
+                if (cached) {
+                    dashboardData = JSON.parse(cached);
+                    renderKPIs();
+                }
+            }
+            
+            // Store in cache
+            if (dashboardData) {
+                localStorage.setItem('dashboardData', JSON.stringify(dashboardData));
+            }
+        }
+        
+        async function loadFilterOptions() {
+            const options = await callAPI('getFilterOptions');
+            if (options && !options.error) {
+                filterOptions = options;
+                populateFilterDropdowns();
+            }
+        }
+        
+        function populateFilterDropdowns() {
+            // Populate block filter
+            const blockSelect = document.getElementById('filterBlock');
+            blockSelect.innerHTML = '<option value="">All Blocks</option>';
+            filterOptions.blocks.forEach(block => {
+                blockSelect.innerHTML += `<option value="${block}">${block}</option>`;
+            });
+            
+            // Populate LAC filter
+            const lacSelect = document.getElementById('filterLAC');
+            lacSelect.innerHTML = '<option value="">All LACs</option>';
+            filterOptions.lacs.forEach(lac => {
+                lacSelect.innerHTML += `<option value="${lac}">${lac}</option>`;
+            });
+            
+            // Populate Sub-Division filter
+            const subDivSelect = document.getElementById('filterSubDivision');
+            subDivSelect.innerHTML = '<option value="">All Sub-Divisions</option>';
+            filterOptions.subDivisions.forEach(sd => {
+                subDivSelect.innerHTML += `<option value="${sd}">${sd}</option>`;
+            });
+            
+            // Populate SO filter
+            const soSelect = document.getElementById('filterSO');
+            soSelect.innerHTML = '<option value="">All SOs</option>';
+            filterOptions.sos.forEach(so => {
+                soSelect.innerHTML += `<option value="${so}">${so}</option>`;
+            });
+            
+            // Populate brief modal LAC
+            const briefLacSelect = document.getElementById('briefLAC');
+            briefLacSelect.innerHTML = '<option value="">All LACs</option>';
+            filterOptions.lacs.forEach(lac => {
+                briefLacSelect.innerHTML += `<option value="${lac}">${lac}</option>`;
+            });
+            
+            // Populate block checkboxes
+            const blockCheckboxes = document.getElementById('blockCheckboxes');
+            blockCheckboxes.innerHTML = '';
+            filterOptions.blocks.forEach(block => {
+                blockCheckboxes.innerHTML += `
+                    <label>
+                        <input type="checkbox" value="${block}"> ${block}
+                    </label>
+                `;
+            });
+        }
+        
+        function renderKPIs() {
+            if (!dashboardData) return;
+            
+            const kpiContainer = document.getElementById('kpiContainer');
+            const d = dashboardData;
+            
+            const kpis = [
+                {
+                    label: 'GP CMSC Completed',
+                    value: `${d.gpCmsc.completed}/${d.gpCmsc.total}`,
+                    subtext: `${d.gpCmsc.completionPercent}% Completion Rate`,
+                    percent: d.gpCmsc.completionPercent,
+                    class: 'success'
+                },
+                {
+                    label: 'GP CMSC Handed Over',
+                    value: `${d.gpCmsc.handedOver}/${d.gpCmsc.total}`,
+                    subtext: `${d.gpCmsc.handoverPercent}% Handover Rate`,
+                    percent: d.gpCmsc.handoverPercent,
+                    class: 'success'
+                },
+                {
+                    label: 'NHM CMSC Feasible',
+                    value: `${d.nhmCmsc.feasible}/${d.nhmCmsc.total}`,
+                    subtext: `${d.nhmCmsc.feasibilityPercent}% Feasibility`,
+                    percent: d.nhmCmsc.feasibilityPercent,
+                    class: ''
+                },
+                {
+                    label: 'NHM Fund Demands Received',
+                    value: `${d.nhmCmsc.fundReceived}/${d.nhmCmsc.total}`,
+                    subtext: `${d.nhmCmsc.fundPercent}% Received`,
+                    percent: d.nhmCmsc.fundPercent,
+                    class: 'warning'
+                },
+                {
+                    label: 'CCP Panchayat Handed Over',
+                    value: `${d.ccpPanchayat.handedOver}/${d.ccpPanchayat.total}`,
+                    subtext: `${d.ccpPanchayat.handoverPercent}% Handover Rate`,
+                    percent: d.ccpPanchayat.handoverPercent,
+                    class: 'success'
+                },
+                {
+                    label: 'CCP Tea Garden Working',
+                    value: `${d.ccpTeaGarden.working}/${d.ccpTeaGarden.total}`,
+                    subtext: `${d.ccpTeaGarden.workingPercent}% Active`,
+                    percent: d.ccpTeaGarden.workingPercent,
+                    class: ''
+                },
+                {
+                    label: 'TMMT Base Plates Delivered',
+                    value: `${d.tmmt.basePlatesDelivered}/${d.tmmt.total}`,
+                    subtext: `${d.tmmt.deliveryPercent}% Delivered`,
+                    percent: d.tmmt.deliveryPercent,
+                    class: ''
+                },
+                {
+                    label: '⚠ Pending Geotagging',
+                    value: d.pendingGeotags,
+                    subtext: 'Assets without geotags',
+                    percent: 100 - (d.pendingGeotags / (Object.values(d).reduce((sum, val) => sum + (val.total || 0), 0)) * 100),
+                    class: 'danger'
+                }
+            ];
+            
+            kpiContainer.innerHTML = kpis.map(kpi => `
+                <div class="kpi-card ${kpi.class}">
+                    <div class="kpi-label">${kpi.label}</div>
+                    <div class="kpi-value">${kpi.value}</div>
+                    <div class="kpi-subtext">${kpi.subtext}</div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${kpi.percent}%"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Tab switching
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            // Update tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Update tab panes
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            
+            // Load tab data
+            loadTabData(tabName);
+        }
+        
+        function switchCMSCSubTab(subTab) {
+            cmscSubTab = subTab;
+            loadTabData('cmsc');
+        }
+        
+        function switchCCPSubTab(subTab) {
+            ccpSubTab = subTab;
+            loadTabData('ccp');
+        }
+        
+        async function loadTabData(tabName) {
+            const filters = getCurrentFilters();
+            
+            switch(tabName) {
+                case 'cmsc':
+                    const cmscData = await callAPI('getCMSCData', {
+                        type: cmscSubTab,
+                        filters: JSON.stringify(filters)
+                    });
+                    renderCMSCTable(cmscData || []);
+                    break;
+                    
+                case 'eodt':
+                    const eodtData = await callAPI('getEODTData', {
+                        filters: JSON.stringify(filters)
+                    });
+                    renderEODTCards(eodtData || []);
+                    break;
+                    
+                case 'ccp':
+                    const ccpData = await callAPI('getCCPData', {
+                        type: ccpSubTab,
+                        filters: JSON.stringify(filters)
+                    });
+                    renderCCPTable(ccpData || []);
+                    break;
+                    
+                case 'tmmt':
+                    const tmmtData = await callAPI('getTMMTData');
+                    renderTMMTTable(tmmtData || []);
+                    break;
+                    
+                case 'geotagging':
+                    const geotagData = await callAPI('getGeotaggingAudit');
+                    renderGeotagTable(geotagData || []);
+                    break;
+                    
+                case 'soname':
+                    const soData = await callAPI('getSONAMES');
+                    renderSONAMETable(soData || []);
+                    break;
+            }
+        }
+        
+        function getCurrentFilters() {
+            const filters = {};
+            
+            const block = document.getElementById('filterBlock').value;
+            if (block) filters.blocks = [block];
+            
+            const lac = document.getElementById('filterLAC').value;
+            if (lac) filters.lacs = [lac];
+            
+            const subDiv = document.getElementById('filterSubDivision').value;
+            if (subDiv) filters.subDivisions = [subDiv];
+            
+            const so = document.getElementById('filterSO').value;
+            if (so) filters.sos = [so];
+            
+            return filters;
+        }
+        
+        function applyFilters() {
+            loadTabData(currentTab);
+        }
+        
+        // Table renderers (simplified - you'll expand these)
+        function renderCMSCTable(data) {
+            const container = document.getElementById('cmscTableContainer');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p>No data available</p>';
+                return;
+            }
+            
+            // Simplified - expand based on actual column structure
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            ${Object.keys(data[0]).slice(0, 10).map(key => `<th>${key}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.map(row => `
+                            <tr>
+                                ${Object.values(row).slice(0, 10).map(val => `
+                                    <td>${val || '-'}</td>
+                                `).join('')}
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        
+        function renderEODTCards(data) {
+            const container = document.getElementById('eodtContainer');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p>No EODT sites found</p>';
+                return;
+            }
+            
+            container.innerHTML = data.map((row, index) => `
+                <div style="background: #f9f9f9; border-radius: 8px; padding: 15px; margin-bottom: 15px;">
+                    <h4>EODT Site #${index + 1} | Block: ${row['BLOCK'] || 'N/A'} | SO: ${row['SO NAME'] || 'N/A'}</h4>
+                    <p>Contractor: ${row['Contractor'] || 'N/A'}</p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-top: 10px;">
+                        ${[1, 2, 3].map(siteNum => {
+                            const villageKey = siteNum === 1 ? 'VILL NAME EODT1' : 
+                                              siteNum === 2 ? 'VILL NAME - EODT2' : 'VILL NAME EODT 3';
+                            if (!row[villageKey]) return '';
+                            
+                            return `
+                                <div style="background: white; padding: 10px; border-radius: 6px;">
+                                    <strong>Site ${siteNum}: ${row[villageKey]}</strong>
+                                    <p>Status: ${row['Work Status'] || 'Unknown'}</p>
+                                    <p>Geotag: ${row['Geotagg Done yes/no'] === 'yes' ? '✅' : '❌'}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function renderCCPTable(data) {
+            const container = document.getElementById('ccpTableContainer');
+            // Similar to CMSC table
+            container.innerHTML = '<p>CCP data table - expand based on exact requirements</p>';
+        }
+        
+        function renderTMMTTable(data) {
+            const container = document.getElementById('tmmtContainer');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p>No TMMT data available</p>';
+                return;
+            }
+            
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Sl</th>
+                            <th>T.E. Name</th>
+                            <th>Sub-Division</th>
+                            <th>Phone</th>
+                            <th>Base Plate Delivered</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.map(row => `
+                            <tr>
+                                <td>${row['Sl'] || ''}</td>
+                                <td>${row['T.E. Name'] || ''}</td>
+                                <td>${row['SUB -DIVN'] || ''}</td>
+                                <td>${row['PH NO'] || ''}</td>
+                                <td>
+                                    <span class="badge ${row['Base Plate Delivered YES/NO']?.toLowerCase() === 'yes' ? 'badge-success' : 'badge-danger'}">
+                                        ${row['Base Plate Delivered YES/NO'] || 'No'}
+                                    </span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        
+        function renderGeotagTable(data) {
+            const container = document.getElementById('geotagContainer');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p>All assets are geotagged!</p>';
+                return;
+            }
+            
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Program</th>
+                            <th>Location</th>
+                            <th>Block</th>
+                            <th>SO Name</th>
+                            <th>Lat</th>
+                            <th>Long</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.map(row => `
+                            <tr>
+                                <td>${row.program}</td>
+                                <td>${row.location}</td>
+                                <td>${row.block}</td>
+                                <td>${row.so}</td>
+                                <td>${row.lat || '-'}</td>
+                                <td>${row.long || '-'}</td>
+                                <td>
+                                    <span class="badge ${row.status === 'Complete' ? 'badge-success' : 'badge-danger'}">
+                                        ${row.status}
+                                    </span>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+        
+        function renderSONAMETable(data) {
+            const container = document.getElementById('sonameContainer');
+            // Expand based on SONAME sheet structure
+            container.innerHTML = '<p>SO Directory - populate based on sheet columns</p>';
+        }
+        
+        function exportGeotagReport() {
+            alert('Export functionality will download flagged items as CSV');
+            // Implement CSV export of geotagging audit data
+        }
+        
+        // Meeting Brief Modal
+        function openBriefModal() {
+            document.getElementById('briefModal').classList.add('active');
+        }
+        
+        function closeBriefModal() {
+            document.getElementById('briefModal').classList.remove('active');
+            resetBriefForm();
+        }
+        
+        function toggleBlockSelection() {
+            const scope = document.getElementById('briefScope').value;
+            document.getElementById('blockSelection').style.display = 
+                scope === 'blocks' ? 'block' : 'none';
+        }
+        
+        function resetBriefForm() {
+            document.getElementById('briefSpinner').classList.remove('active');
+            document.getElementById('generateBtn').style.display = 'block';
+            document.getElementById('downloadContainer').style.display = 'none';
+        }
+        
+        async function generateBrief() {
+            const generateBtn = document.getElementById('generateBtn');
+            const spinner = document.getElementById('briefSpinner');
+            const downloadContainer = document.getElementById('downloadContainer');
+            
+            // Show spinner
+            generateBtn.style.display = 'none';
+            spinner.classList.add('active');
+            downloadContainer.style.display = 'none';
+            
+            // Collect form data
+            const params = {
+                meetingType: document.getElementById('meetingType').value,
+                meetingName: document.getElementById('meetingName').value,
+                venue: document.getElementById('meetingVenue').value,
+                date: document.getElementById('meetingDate').value,
+                chairedBy: document.getElementById('chairedBy').value,
+                scope: document.getElementById('briefScope').value,
+                lac: document.getElementById('briefLAC').value,
+                blocks: '[]',
+                sections: '[]'
+            };
+            
+            // Get selected blocks
+            if (params.scope === 'blocks') {
+                const checkedBlocks = Array.from(
+                    document.querySelectorAll('#blockCheckboxes input:checked')
+                ).map(cb => cb.value);
+                params.blocks = JSON.stringify(checkedBlocks);
+            }
+            
+            // Get selected sections
+            const checkedSections = Array.from(
+                document.querySelectorAll('#briefForm input[type="checkbox"]:checked')
+            ).map(cb => cb.parentElement.textContent.trim());
+            params.sections = JSON.stringify(checkedSections);
+            
+            // Call API
+            const result = await callAPI('generateBrief', params);
+            
+            // Hide spinner
+            spinner.classList.remove('active');
+            
+            if (result && result.success) {
+                downloadContainer.style.display = 'block';
+                document.getElementById('downloadLink').href = result.downloadUrl;
+            } else {
+                generateBtn.style.display = 'block';
+                alert('Failed to generate brief: ' + (result?.error || 'Unknown error'));
+            }
+        }
+        
+        // Initial data load
+        loadDashboardData();
+        loadFilterOptions();
+        loadTabData('cmsc');
+    </script>
+</body>
+</html>
