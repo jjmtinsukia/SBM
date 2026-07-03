@@ -677,7 +677,7 @@
     
     <script>
         // Configuration
-        const API_URL = 'https://script.google.com/macros/s/AKfycby-zBq2LMcASLhKJBq-JWVYSFE4yD-ShhR4Yq4yyvoVYiG0yp8SLCv0Yq6JOU-gH_Skvg/exec'; // Replace with your deployed Apps Script URL
+        const API_URL = 'https://script.google.com/macros/s/AKfycbx89MtrTbc8io486Ha_vjfKOQwFMrh7enArCaTiIik7OT0QeRQ29q47zUa7NxHzAJZ_PQ/exec'; // Replace with your deployed Apps Script URL
         
         // State
         let dashboardData = null;
@@ -1161,57 +1161,103 @@
             document.getElementById('downloadContainer').style.display = 'none';
         }
         
-        async function generateBrief() {
-            const generateBtn = document.getElementById('generateBtn');
-            const spinner = document.getElementById('briefSpinner');
-            const downloadContainer = document.getElementById('downloadContainer');
+        // Replace the existing generateBrief function in your HTML with this:
+async function generateBrief() {
+    const generateBtn = document.getElementById('generateBtn');
+    const spinner = document.getElementById('briefSpinner');
+    const downloadContainer = document.getElementById('downloadContainer');
+    
+    // Validate form
+    const meetingName = document.getElementById('meetingName').value;
+    const venue = document.getElementById('meetingVenue').value;
+    const date = document.getElementById('meetingDate').value;
+    const chairedBy = document.getElementById('chairedBy').value;
+    
+    if (!meetingName || !venue || !date || !chairedBy) {
+        alert('Please fill in all required fields');
+        return;
+    }
+    
+    // Show spinner
+    generateBtn.style.display = 'none';
+    spinner.classList.add('active');
+    downloadContainer.style.display = 'none';
+    
+    // Collect form data
+    const params = {
+        meetingType: document.getElementById('meetingType').value,
+        meetingName: meetingName,
+        venue: venue,
+        date: date,
+        chairedBy: chairedBy,
+        scope: document.getElementById('briefScope').value,
+        lac: document.getElementById('briefLAC').value,
+        blocks: '[]',
+        sections: '[]'
+    };
+    
+    // Get selected blocks
+    if (params.scope === 'blocks') {
+        const checkedBlocks = Array.from(
+            document.querySelectorAll('#blockCheckboxes input:checked')
+        ).map(cb => cb.value);
+        params.blocks = JSON.stringify(checkedBlocks);
+    }
+    
+    // Get selected sections
+    const checkedSections = Array.from(
+        document.querySelectorAll('#briefForm input[type="checkbox"]:checked')
+    ).map(cb => cb.parentElement.textContent.trim());
+    params.sections = JSON.stringify(checkedSections);
+    
+    try {
+        // Call API
+        const result = await callAPI('generateBrief', params);
+        
+        // Hide spinner
+        spinner.classList.remove('active');
+        
+        if (result && result.success) {
+            downloadContainer.style.display = 'block';
             
-            // Show spinner
-            generateBtn.style.display = 'none';
-            spinner.classList.add('active');
-            downloadContainer.style.display = 'none';
-            
-            // Collect form data
-            const params = {
-                meetingType: document.getElementById('meetingType').value,
-                meetingName: document.getElementById('meetingName').value,
-                venue: document.getElementById('meetingVenue').value,
-                date: document.getElementById('meetingDate').value,
-                chairedBy: document.getElementById('chairedBy').value,
-                scope: document.getElementById('briefScope').value,
-                lac: document.getElementById('briefLAC').value,
-                blocks: '[]',
-                sections: '[]'
+            // Create download link
+            const downloadLink = document.getElementById('downloadLink');
+            downloadLink.href = result.downloadUrl;
+            downloadLink.textContent = '📥 Download PDF Brief';
+            downloadLink.onclick = function(e) {
+                e.preventDefault();
+                window.open(result.downloadUrl, '_blank');
             };
             
-            // Get selected blocks
-            if (params.scope === 'blocks') {
-                const checkedBlocks = Array.from(
-                    document.querySelectorAll('#blockCheckboxes input:checked')
-                ).map(cb => cb.value);
-                params.blocks = JSON.stringify(checkedBlocks);
+            // Also show edit link
+            if (result.editUrl) {
+                const editLink = document.createElement('a');
+                editLink.href = result.editUrl;
+                editLink.textContent = '📝 Open in Google Slides';
+                editLink.className = 'download-link';
+                editLink.style.marginLeft = '10px';
+                editLink.style.background = '#1a73e8';
+                editLink.onclick = function(e) {
+                    e.preventDefault();
+                    window.open(result.editUrl, '_blank');
+                };
+                downloadContainer.appendChild(editLink);
             }
             
-            // Get selected sections
-            const checkedSections = Array.from(
-                document.querySelectorAll('#briefForm input[type="checkbox"]:checked')
-            ).map(cb => cb.parentElement.textContent.trim());
-            params.sections = JSON.stringify(checkedSections);
-            
-            // Call API
-            const result = await callAPI('generateBrief', params);
-            
-            // Hide spinner
-            spinner.classList.remove('active');
-            
-            if (result && result.success) {
-                downloadContainer.style.display = 'block';
-                document.getElementById('downloadLink').href = result.downloadUrl;
-            } else {
-                generateBtn.style.display = 'block';
-                alert('Failed to generate brief: ' + (result?.error || 'Unknown error'));
-            }
+            // Show generate button again in case they want to regenerate
+            generateBtn.style.display = 'block';
+            generateBtn.textContent = '🔄 Regenerate Brief';
+        } else {
+            generateBtn.style.display = 'block';
+            alert('Failed to generate brief: ' + (result?.error || 'Unknown error. Please try again.'));
         }
+    } catch(error) {
+        spinner.classList.remove('active');
+        generateBtn.style.display = 'block';
+        console.error('Brief generation error:', error);
+        alert('An error occurred while generating the brief. Please check the console for details.');
+    }
+}
         
         // Initial data load
         loadDashboardData();
